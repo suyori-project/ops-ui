@@ -28,6 +28,8 @@ Run the local development server against an isolated `suyori-core` ops listener 
 SUYORI_OPS_TARGET=http://127.0.0.1:9090 npm run dev
 ```
 
+In container deployments, `nginx.conf.template` proxies `/suyori.ops.v1.OpsService/` to `SUYORI_OPS_UPSTREAM` (default `core:9090`) and exposes `/healthz`.
+
 ## Documentation & Contracts
 
 - Operator setup and deployment guides: [`suyori-project/docs`](https://github.com/suyori-project/docs)

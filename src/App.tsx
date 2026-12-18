@@ -9,6 +9,7 @@ import {
   type SyncQueueSummary,
   type SystemOverview,
 } from "./api/opsClient.ts";
+import { fetchOpsSnapshot, type OpsPanelError } from "./api/opsSnapshot.ts";
 import { EffectiveConfigViewer } from "./components/EffectiveConfigViewer.tsx";
 import { InfrastructureTable } from "./components/InfrastructureTable.tsx";
 import { OverviewCards } from "./components/OverviewCards.tsx";
@@ -32,7 +33,8 @@ export function App() {
   );
   const [activeTab, setActiveTab] = useState<SectionTab>("overview");
   const [loading, setLoading] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [panelErrors, setPanelErrors] = useState<OpsPanelError[]>([]);
+  const [allFailed, setAllFailed] = useState(false);
   const [lastRefreshed, setLastRefreshed] = useState<string | null>(null);
 
   const [overview, setOverview] = useState<SystemOverview | null>(null);
@@ -52,34 +54,36 @@ export function App() {
   const refreshAll = useCallback(
     async (signal?: AbortSignal) => {
       setLoading(true);
-      setError(null);
       try {
-        const [ov, infra, plug, syncStat, syncConf, traceRes, cfg] =
-          await Promise.all([
-            client.getSystemOverview(signal),
-            client.getInfrastructureStatus(signal),
-            client.listPluginStatuses(signal),
-            client.listSyncStatuses(signal),
-            client.listAllSyncConflicts({ pageSize: 50 }, signal),
-            client.listPlaybackTraces({ pageSize: 50 }, signal),
-            client.getEffectiveConfig(signal),
-          ]);
+        const snapshot = await fetchOpsSnapshot(client, signal);
         if (signal?.aborted) return;
-        setOverview(ov);
-        setBackends(infra);
-        setPlugins(plug);
-        setTrackers(syncStat);
-        setConflicts(syncConf.conflicts);
-        setTraces(traceRes.traces);
-        setEffectiveConfig(cfg);
-        setLastRefreshed(new Date().toLocaleTimeString());
-      } catch (err) {
-        if (!signal?.aborted) {
-          setError(
-            err instanceof Error
-              ? err.message
-              : "Failed to query isolated OpsService endpoint.",
-          );
+
+        if (snapshot.overview !== undefined) {
+          setOverview(snapshot.overview);
+        }
+        if (snapshot.backends !== undefined) {
+          setBackends(snapshot.backends);
+        }
+        if (snapshot.plugins !== undefined) {
+          setPlugins(snapshot.plugins);
+        }
+        if (snapshot.trackers !== undefined) {
+          setTrackers(snapshot.trackers);
+        }
+        if (snapshot.conflicts !== undefined) {
+          setConflicts(snapshot.conflicts);
+        }
+        if (snapshot.traces !== undefined) {
+          setTraces(snapshot.traces);
+        }
+        if (snapshot.effectiveConfig !== undefined) {
+          setEffectiveConfig(snapshot.effectiveConfig);
+        }
+
+        setPanelErrors(snapshot.errors);
+        setAllFailed(snapshot.succeededCount === 0);
+        if (snapshot.succeededCount > 0) {
+          setLastRefreshed(new Date().toLocaleTimeString());
         }
       } finally {
         if (!signal?.aborted) {
@@ -147,9 +151,26 @@ export function App() {
       </nav>
 
       <main className="ops-main">
-        {error && (
-          <div className="banner banner-danger" role="alert">
-            {error}
+        {panelErrors.length > 0 && (
+          <div
+            className={`banner ${allFailed ? "banner-danger" : "banner-warn"}`}
+            role={allFailed ? "alert" : "status"}
+            data-testid={
+              allFailed ? "ops-error-banner" : "ops-partial-warning"
+            }
+          >
+            <strong>
+              {allFailed
+                ? "Unable to reach isolated OpsService endpoint:"
+                : `Partial diagnostics available (${panelErrors.length} RPC${panelErrors.length === 1 ? "" : "s"} unavailable):`}
+            </strong>
+            <ul className="compact-list">
+              {panelErrors.map((err) => (
+                <li key={err.method}>
+                  <code>{err.method}</code> ({err.panel}): {err.message}
+                </li>
+              ))}
+            </ul>
           </div>
         )}
 

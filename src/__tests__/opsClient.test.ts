@@ -8,6 +8,7 @@ import {
   READ_ONLY_OPS_METHODS,
   SuyoriOpsClient,
 } from "../api/opsClient.ts";
+import { fetchOpsSnapshot } from "../api/opsSnapshot.ts";
 
 describe("SuyoriOpsClient (strictly read-only OpsService)", () => {
   it("invokes all 7 read-only OpsService RPCs over ConnectRPC JSON", async () => {
@@ -210,5 +211,81 @@ describe("SuyoriOpsClient (strictly read-only OpsService)", () => {
     );
     expect(formatErrorRate(0, 0)).toBe("0.0%");
     expect(formatErrorRate(200, 5)).toBe("2.5%");
+  });
+
+  it("isolates partial OpsService failures via Promise.allSettled without dropping healthy panels", async () => {
+    const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
+      const url = String(input);
+      if (url.endsWith("/GetEffectiveConfig")) {
+        return new Response(
+          JSON.stringify({ code: "unavailable", message: "config store reloading" }),
+          { status: 503, headers: { "Content-Type": "application/json" } },
+        );
+      }
+      if (url.endsWith("/ListPlaybackTraces")) {
+        return new Response(
+          JSON.stringify({ code: "internal", message: "trace buffer unavailable" }),
+          { status: 500, headers: { "Content-Type": "application/json" } },
+        );
+      }
+      if (url.endsWith("/GetSystemOverview")) {
+        return new Response(
+          JSON.stringify({
+            serverVersion: "0.1.0",
+            contractVersion: "v1",
+            overallHealth: "HEALTH_STATE_HEALTHY",
+            pluginsTotal: 3,
+          }),
+          { status: 200, headers: { "Content-Type": "application/json" } },
+        );
+      }
+      return new Response("{}", {
+        status: 200,
+        headers: { "Content-Type": "application/json" },
+      });
+    });
+
+    const client = new SuyoriOpsClient({
+      baseUrl: "http://127.0.0.1:9090",
+      fetchImpl: fetchMock as unknown as typeof fetch,
+    });
+
+    const snapshot = await fetchOpsSnapshot(client);
+
+    expect(snapshot.totalCount).toBe(7);
+    expect(snapshot.succeededCount).toBe(5);
+    expect(snapshot.overview?.serverVersion).toBe("0.1.0");
+    expect(snapshot.overview?.pluginsTotal).toBe(3);
+    expect(snapshot.backends).toEqual([]);
+    expect(snapshot.plugins).toEqual([]);
+    expect(snapshot.trackers).toEqual([]);
+    expect(snapshot.conflicts).toEqual([]);
+    expect(snapshot.traces).toBeUndefined();
+    expect(snapshot.effectiveConfig).toBeUndefined();
+    expect(snapshot.errors).toHaveLength(2);
+    expect(snapshot.errors.map((e) => e.method)).toEqual([
+      "ListPlaybackTraces",
+      "GetEffectiveConfig",
+    ]);
+    expect(snapshot.errors[0]?.message).toContain("trace buffer unavailable");
+    expect(snapshot.errors[1]?.message).toContain("config store reloading");
+  });
+
+  it("reports all 7 failures cleanly when OpsService is completely unreachable", async () => {
+    const fetchMock = vi.fn(async () => {
+      throw new Error("ECONNREFUSED");
+    });
+
+    const client = new SuyoriOpsClient({
+      baseUrl: "http://127.0.0.1:9090",
+      fetchImpl: fetchMock as unknown as typeof fetch,
+    });
+
+    const snapshot = await fetchOpsSnapshot(client);
+    expect(snapshot.succeededCount).toBe(0);
+    expect(snapshot.errors).toHaveLength(7);
+    expect(snapshot.errors.every((e) => e.message === "ECONNREFUSED")).toBe(
+      true,
+    );
   });
 });
