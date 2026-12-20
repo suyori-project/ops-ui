@@ -1,83 +1,107 @@
-import {
-  formatHealthLabel,
-  type HealthState,
-  type SystemOverview,
-} from "../api/opsClient.ts";
+import type { SectionTab } from "../App.tsx";
+import type { OpsSnapshotResult } from "../api/opsSnapshot.ts";
+import { summarizeQueues } from "../diagnostics.ts";
+import { InfrastructureTable } from "./InfrastructureTable.tsx";
+import { QuotaSummary } from "./Quota.tsx";
+import { Health, Icon, Timestamp, Unavailable } from "./Status.tsx";
 
-export interface OverviewCardsProps {
-  overview: SystemOverview | null;
+interface OverviewProps {
+  snapshot: OpsSnapshotResult;
+  select: (section: SectionTab) => void;
 }
 
-function healthClass(state?: HealthState): string {
-  switch (state) {
-    case "HEALTH_STATE_HEALTHY":
-      return "pill-ok";
-    case "HEALTH_STATE_DEGRADED":
-      return "pill-warn";
-    case "HEALTH_STATE_UNHEALTHY":
-      return "pill-danger";
-    default:
-      return "pill-neutral";
-  }
-}
-
-export function OverviewCards({ overview }: OverviewCardsProps) {
-  if (!overview) {
-    return (
-      <div className="panel muted">
-        Waiting for <code>OpsService.GetSystemOverview</code> snapshot...
-      </div>
-    );
-  }
-
+export function OverviewCards({ snapshot, select }: OverviewProps) {
+  const { overview, backends, plugins, trackers } = snapshot;
+  const totals = trackers?.length ? summarizeQueues(trackers) : null;
+  const unavailable = trackers
+    ? "No trackers configured"
+    : "Trackers unavailable";
   return (
-    <section className="cards-grid" aria-label="System overview">
-      <article className="stat-card">
-        <div className="stat-label">Overall Health</div>
-        <div className="stat-value">
-          <span className={`pill ${healthClass(overview.overallHealth)}`}>
-            {formatHealthLabel(overview.overallHealth)}
-          </span>
+    <>
+      <div className="heading">
+        <div className="inline">
+          <h1>System overview</h1>
+          {overview && <Health state={overview.overallHealth} />}
         </div>
-        <div className="muted">
-          HA Mode: <strong>{overview.haMode ? "Enabled" : "Single-Node"}</strong>
-        </div>
-      </article>
+        {overview ? (
+          <p>
+            Core {overview.serverVersion} · Contract {overview.contractVersion}{" "}
+            · {overview.haMode ? "HA enabled" : "Single node"} · Started{" "}
+            <Timestamp value={overview.startedAt} />
+          </p>
+        ) : (
+          <Unavailable subject="System overview" />
+        )}
+      </div>
 
-      <article className="stat-card">
-        <div className="stat-label">Server & Contract</div>
-        <div className="stat-value mono">{overview.serverVersion}</div>
-        <div className="muted">
-          Contract <code>{overview.contractVersion}</code>
-        </div>
-      </article>
+      <section className="metrics" aria-label="Current activity">
+        <article>
+          <h2>
+            <Icon name="plugins" /> Plugins
+          </h2>
+          <strong>{overview?.pluginsTotal ?? "—"}</strong>
+          <p>
+            {overview
+              ? `${overview.pluginsDegraded} degraded · ${overview.pluginsUnhealthy} unhealthy`
+              : "Unavailable"}
+          </p>
+        </article>
+        <article>
+          <h2>
+            <Icon name="traces" /> Active sessions
+          </h2>
+          <strong>{overview?.activePlaybackSessions ?? "—"}</strong>
+          <p>
+            {overview
+              ? `${overview.activeWatchTogetherRooms} Watch Together ${overview.activeWatchTogetherRooms === 1 ? "room" : "rooms"}`
+              : "Unavailable"}
+          </p>
+        </article>
+        <article>
+          <h2>
+            <Icon name="sync" /> Pending outbox
+          </h2>
+          <strong>{totals?.pending.toLocaleString() ?? "—"}</strong>
+          <p>{totals ? "Tracker deliveries" : unavailable}</p>
+        </article>
+        <article>
+          <h2>
+            <Icon name="alert" /> Failed outbox
+          </h2>
+          <strong className={totals?.failed ? "danger" : undefined}>
+            {totals?.failed.toLocaleString() ?? "—"}
+          </strong>
+          <p>{totals ? "Tracker dead letters" : unavailable}</p>
+        </article>
+      </section>
 
-      <article className="stat-card">
-        <div className="stat-label">Plugins</div>
-        <div className="stat-value">{overview.pluginsTotal}</div>
-        <div className="muted">
-          Degraded: {overview.pluginsDegraded} · Unhealthy:{" "}
-          {overview.pluginsUnhealthy}
-        </div>
-      </article>
+      <div className="overview-grid">
+        <section className="panel" aria-label="Provider quotas">
+          <div className="section-heading">
+            <h2>Provider quotas</h2>
+            <button
+              type="button"
+              className="link"
+              onClick={() => select("plugins")}
+            >
+              All plugins <Icon name="arrow" />
+            </button>
+          </div>
+          <p>Last reported buckets. A reset time does not confirm a refill.</p>
+          <QuotaSummary plugins={plugins} />
+        </section>
+        <InfrastructureTable backends={backends} />
+      </div>
 
-      <article className="stat-card">
-        <div className="stat-label">Active Sessions</div>
-        <div className="stat-value">{overview.activePlaybackSessions}</div>
-        <div className="muted">
-          Watch Together rooms: {overview.activeWatchTogetherRooms}
-        </div>
-      </article>
-
-      <article className="stat-card">
-        <div className="stat-label">Open Sync Conflicts</div>
-        <div className="stat-value">{overview.openSyncConflicts}</div>
-        <div className="muted">
-          {overview.startedAt
-            ? `Started ${new Date(overview.startedAt).toLocaleString()}`
-            : "Read-only diagnostics"}
-        </div>
-      </article>
-    </section>
+      <div className="panel spread">
+        <span>
+          Open sync conflicts{" "}
+          <strong>{overview?.openSyncConflicts ?? "—"}</strong>
+        </span>
+        <button type="button" className="link" onClick={() => select("sync")}>
+          Inspect queues <Icon name="arrow" />
+        </button>
+      </div>
+    </>
   );
 }

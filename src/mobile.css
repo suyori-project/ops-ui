@@ -1,0 +1,114 @@
+@media (max-width: 780px) {
+  .frame {
+    width: 92%;
+  }
+  .actions > span,
+  .readonly svg {
+    display: none;
+  }
+  .readonly {
+    font-size: 12px;
+    border: 0;
+    padding: 0;
+  }
+  .toolbar {
+    min-height: 64px;
+    gap: 10px;
+    flex-wrap: wrap;
+  }
+  .tabs {
+    flex-wrap: wrap;
+    gap: 0 20px;
+  }
+  .tabs button {
+    padding-block: 10px;
+    font-size: 13px;
+  }
+  .tabs svg {
+    display: none;
+  }
+  main {
+    padding-block: 22px;
+  }
+  .stack {
+    gap: 15px;
+  }
+  .panel,
+  .metrics article {
+    padding: 16px;
+  }
+  table,
+  table.plugins,
+  tbody {
+    display: block;
+    min-width: 0;
+  }
+  thead {
+    position: absolute;
+    clip-path: inset(50%);
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+  }
+  tbody tr {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 12px;
+    padding: 16px 0;
+  }
+  .plugins tbody tr {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  tbody tr:last-child {
+    padding-bottom: 0;
+  }
+  .plugins tbody tr:first-child {
+    border: 0;
+    padding-top: 0;
+  }
+  tbody th,
+  .plugins tbody th {
+    grid-column: 1 / -1;
+    width: 100%;
+  }
+  .plugins tbody tr > *,
+  tbody td,
+  tbody th {
+    min-width: 0;
+    padding: 0;
+  }
+  tbody td::before {
+    content: attr(data-label);
+    display: block;
+    color: var(--dim);
+    font-size: 12px;
+    margin-bottom: 4px;
+  }
+  tbody td:nth-child(5),
+  .plugins tbody td:last-child {
+    grid-column: 1 / -1;
+  }
+  tbody td.timestamp {
+    grid-column: 2 / -1;
+  }
+  .overview-grid table td code {
+    white-space: normal;
+  }
+  .brand {
+    font-size: 18px;
+    gap: 8px;
+  }
+  .btn {
+    padding-inline: 11px;
+  }
+}
+
+@media (max-width: 360px) {
+  .readonly {
+    display: none;
+  }
+  tbody td .health {
+    padding-inline: 5px;
+    font-size: 11px;
+  }
+}

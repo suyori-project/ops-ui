@@ -1,148 +1,134 @@
 import {
   formatCircuitBreakerLabel,
   formatErrorRate,
-  formatHealthLabel,
-  type CircuitBreakerState,
-  type HealthState,
   type PluginStatusRecord,
 } from "../api/opsClient.ts";
+import { Quota } from "./Quota.tsx";
+import { Health, Timestamp, Unavailable } from "./Status.tsx";
 
-export interface PluginHealthTableProps {
-  plugins: PluginStatusRecord[];
-}
-
-function healthPill(state: HealthState): string {
-  if (state === "HEALTH_STATE_HEALTHY") return "pill-ok";
-  if (state === "HEALTH_STATE_DEGRADED") return "pill-warn";
-  if (state === "HEALTH_STATE_UNHEALTHY") return "pill-danger";
-  return "pill-neutral";
-}
-
-function breakerPill(state: CircuitBreakerState): string {
-  if (state === "CIRCUIT_BREAKER_STATE_CLOSED") return "pill-ok";
-  if (state === "CIRCUIT_BREAKER_STATE_HALF_OPEN") return "pill-warn";
-  if (state === "CIRCUIT_BREAKER_STATE_OPEN") return "pill-danger";
-  return "pill-neutral";
-}
-
-export function PluginHealthTable({ plugins }: PluginHealthTableProps) {
+function PluginInfo({
+  plugin,
+  id,
+}: {
+  plugin: PluginStatusRecord;
+  id: string;
+}) {
+  const { manifest } = plugin;
+  const name = manifest?.name;
   return (
-    <section className="panel" aria-label="Plugin health">
-      <div className="section-heading">
-        <div>
-          <h2>Out-of-Process Plugin Health</h2>
-          <p className="muted">
-            Manifest metadata, circuit breaker states, rate-limit buckets, and
-            RPC error counters.
-          </p>
-        </div>
-        <span className="pill pill-neutral">{plugins.length} plugins</span>
-      </div>
-
-      {plugins.length === 0 ? (
-        <p className="muted">No plugins reported by OpsService.</p>
+    <>
+      <strong>{name || id}</strong>
+      {name && name !== id && <code className="sub">{id}</code>}
+      {manifest ? (
+        <details>
+          <summary>Manifest</summary>
+          <div>
+            Version {manifest.version || "unknown"} · {manifest.contractVersion}
+          </div>
+          <div>{manifest.licenseSpdx}</div>
+          <div>
+            {manifest.categories
+              .map((c) => c.replace("PLUGIN_CATEGORY_", "").toLowerCase())
+              .join(", ")}
+          </div>
+        </details>
       ) : (
-        <div className="table-scroll">
-          <table className="data-table">
+        <span className="sub">Manifest unavailable</span>
+      )}
+    </>
+  );
+}
+
+export function PluginHealthTable({
+  plugins,
+}: {
+  plugins?: PluginStatusRecord[];
+}) {
+  return (
+    <>
+      <div className="heading">
+        <h1>Plugin health</h1>
+        <p>
+          Quotas reflect the last reported buckets. Refresh reads Core’s
+          observations without probing a provider.
+        </p>
+      </div>
+      {!plugins ? (
+        <Unavailable subject="Plugin health" />
+      ) : !plugins.length ? (
+        <p className="empty">No plugins reported.</p>
+      ) : (
+        <section
+          className="panel table-scroll"
+          aria-label="Plugin health"
+          tabIndex={0}
+        >
+          <table className="plugins">
             <thead>
               <tr>
                 <th>Plugin</th>
-                <th>Manifest</th>
-                <th>Health</th>
-                <th>Circuit Breaker</th>
-                <th>Rate Limits</th>
-                <th>Requests / Errors</th>
-                <th>Last Error</th>
+                <th>Health &amp; breaker</th>
+                <th>RPC activity</th>
+                <th>Provider quota</th>
               </tr>
             </thead>
             <tbody>
-              {plugins.map((plugin, idx) => {
-                const id = plugin.manifest?.id || plugin.endpoint || `plugin-${idx}`;
+              {plugins.map((plugin, i) => {
+                const id = plugin.manifest?.id || `Unknown plugin ${i + 1}`;
+                const breaker = formatCircuitBreakerLabel(
+                  plugin.circuitBreaker,
+                );
                 return (
                   <tr key={id}>
-                    <td>
-                      <strong>{plugin.manifest?.name || id}</strong>
-                      <div className="muted mono">{id}</div>
-                      <div className="muted mono">{plugin.endpoint}</div>
-                    </td>
-                    <td>
-                      {plugin.manifest ? (
-                        <div className="manifest-cell">
-                          <span className="mono">
-                            v{plugin.manifest.version || "?"} (
-                            {plugin.manifest.contractVersion})
-                          </span>
-                          {plugin.manifest.licenseSpdx && (
-                            <span className="pill pill-neutral">
-                              {plugin.manifest.licenseSpdx}
-                            </span>
-                          )}
-                          {plugin.manifest.categories.length > 0 && (
-                            <div className="muted">
-                              {plugin.manifest.categories
-                                .map((c) => c.replace("PLUGIN_CATEGORY_", ""))
-                                .join(", ")}
-                            </div>
-                          )}
-                        </div>
-                      ) : (
-                        <span className="muted">Unavailable</span>
+                    <th scope="row">
+                      <PluginInfo plugin={plugin} id={id} />
+                    </th>
+                    <td data-label="Health &amp; breaker">
+                      <Health state={plugin.health} />
+                      <div className="sub">
+                        Breaker{" "}
+                        <code className={breaker === "OPEN" ? "danger" : ""}>
+                          {breaker}
+                        </code>
+                      </div>
+                      {plugin.lastError && (
+                        <div className="sub warning">{plugin.lastError}</div>
                       )}
                     </td>
-                    <td>
-                      <span className={`pill ${healthPill(plugin.health)}`}>
-                        {formatHealthLabel(plugin.health)}
-                      </span>
-                    </td>
-                    <td>
-                      <span
-                        className={`pill ${breakerPill(plugin.circuitBreaker)}`}
-                      >
-                        {formatCircuitBreakerLabel(plugin.circuitBreaker)}
-                      </span>
-                    </td>
-                    <td>
-                      {plugin.rateLimits.length === 0 ? (
-                        <span className="muted">—</span>
-                      ) : (
-                        <ul className="compact-list">
-                          {plugin.rateLimits.map((bucket) => (
-                            <li key={bucket.bucketName} className="mono">
-                              {bucket.bucketName}: {bucket.remaining}/
-                              {bucket.limit}
-                            </li>
-                          ))}
-                        </ul>
-                      )}
-                    </td>
-                    <td className="mono">
+                    <td data-label="RPC activity">
                       <div>
-                        {plugin.totalRequests} req / {plugin.totalErrors} err
+                        {plugin.totalRequests.toLocaleString()}{" "}
+                        {plugin.totalRequests === 1 ? "request" : "requests"}
                       </div>
-                      <div className="muted">
-                        {formatErrorRate(
-                          plugin.totalRequests,
-                          plugin.totalErrors,
-                        )}{" "}
-                        error rate
+                      <div>
+                        {plugin.totalErrors.toLocaleString()}{" "}
+                        {plugin.totalErrors === 1 ? "error" : "errors"}
+                        {plugin.totalRequests > 0 &&
+                          ` · ${formatErrorRate(plugin.totalRequests, plugin.totalErrors)}`}
                       </div>
+                      <span className="sub">
+                        Last check · <Timestamp value={plugin.lastCheckedAt} />
+                      </span>
                     </td>
-                    <td>
-                      {plugin.lastError ? (
-                        <span className="error-text mono">
-                          {plugin.lastError}
-                        </span>
-                      ) : (
-                        <span className="muted">None</span>
+                    <td data-label="Provider quota">
+                      {!plugin.rateLimits.length && (
+                        <span className="muted">No quota reported</span>
                       )}
+                      {plugin.rateLimits.map((bucket, j) => (
+                        <Quota
+                          key={`${j}-${bucket.bucketName}`}
+                          plugin={id}
+                          bucket={bucket}
+                        />
+                      ))}
                     </td>
                   </tr>
                 );
               })}
             </tbody>
           </table>
-        </div>
+        </section>
       )}
-    </section>
+    </>
   );
 }

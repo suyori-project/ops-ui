@@ -31,5 +31,16 @@ jobs:
       - name: Build production bundle
         run: npm run build
 
+  playwright:
+    name: Playwright
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+      - name: Exercise the production dashboard against live OpsService
+        run: bash e2e/run.sh
+
   hygiene:
     uses: suyori-project/.github/.github/workflows/reusable-public-hygiene.yml@main

@@ -1,4 +1,4 @@
-import type { SuyoriOpsClient } from "./opsClient.ts";
+import { DIAGNOSTIC_WINDOW, type SuyoriOpsClient } from "./opsClient.ts";
 import type {
   EffectiveConfigSnapshot,
   FallbackTrace,
@@ -55,8 +55,8 @@ export async function fetchOpsSnapshot(
     client.getInfrastructureStatus(signal),
     client.listPluginStatuses(signal),
     client.listSyncStatuses(signal),
-    client.listAllSyncConflicts({ pageSize: 50 }, signal),
-    client.listPlaybackTraces({ pageSize: 50 }, signal),
+    client.listAllSyncConflicts({ pageSize: DIAGNOSTIC_WINDOW }, signal),
+    client.listPlaybackTraces({ pageSize: DIAGNOSTIC_WINDOW }, signal),
     client.getEffectiveConfig(signal),
   ]);
 

@@ -1,127 +1,130 @@
-import type { SyncConflict, SyncQueueSummary } from "../api/opsClient.ts";
+import {
+  DIAGNOSTIC_WINDOW,
+  type SyncConflict,
+  type SyncQueueSummary,
+} from "../api/types.ts";
+import { summarizeQueues } from "../diagnostics.ts";
+import { Timestamp, Unavailable } from "./Status.tsx";
 
-export interface SyncConflictsPanelProps {
-  trackers: SyncQueueSummary[];
-  conflicts: SyncConflict[];
+interface SyncProps {
+  trackers?: SyncQueueSummary[];
+  conflicts?: SyncConflict[];
 }
 
-/**
- * Strictly read-only sync outbox status and open conflicts viewer.
- * Conflicts are resolved by profile owners via the Public Client API or CLI.
- */
-export function SyncConflictsPanel({
-  trackers,
-  conflicts,
-}: SyncConflictsPanelProps) {
+function TrackerQueues({ trackers }: Pick<SyncProps, "trackers">) {
+  if (!trackers) return <Unavailable subject="Tracker outbox" />;
+  if (!trackers.length) return <p className="empty">No trackers configured.</p>;
+  const { pending, failed } = summarizeQueues(trackers);
   return (
-    <div className="stack">
-      <section className="panel" aria-label="Sync queues">
-        <div className="section-heading">
-          <div>
-            <h2>Tracker Sync Queues</h2>
-            <p className="muted">
-              Durable outbox queue depth and per-tracker synchronization status.
-            </p>
-          </div>
-          <span className="pill pill-neutral">{trackers.length} trackers</span>
-        </div>
-
-        {trackers.length === 0 ? (
-          <p className="muted">No library sync trackers configured.</p>
-        ) : (
-          <div className="table-scroll">
-            <table className="data-table">
-              <thead>
-                <tr>
-                  <th>Plugin ID</th>
-                  <th>Pending Outbox</th>
-                  <th>Failed Outbox</th>
-                  <th>Open Conflicts</th>
-                  <th>Last Successful Sync</th>
-                </tr>
-              </thead>
-              <tbody>
-                {trackers.map((t) => (
-                  <tr key={t.pluginId}>
-                    <td>
-                      <code>{t.pluginId}</code>
-                    </td>
-                    <td className="mono">{t.pendingOutboxItems}</td>
-                    <td className="mono">
-                      <span
-                        className={
-                          t.failedOutboxItems > 0 ? "error-text" : undefined
-                        }
-                      >
-                        {t.failedOutboxItems}
-                      </span>
-                    </td>
-                    <td className="mono">{t.openConflicts}</td>
-                    <td className="muted">
-                      {t.lastSuccessfulSyncAt
-                        ? new Date(t.lastSuccessfulSyncAt).toLocaleString()
-                        : "Never"}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        )}
-      </section>
-
-      <section className="panel" aria-label="Open sync conflicts">
-        <div className="section-heading">
-          <div>
-            <h2>Open Sync Conflicts (Read-Only)</h2>
-            <p className="muted">
-              Detected local vs. remote tracker divergences across profiles.
-            </p>
-          </div>
-          <span
-            className={`pill ${conflicts.length > 0 ? "pill-warn" : "pill-ok"}`}
-          >
-            {conflicts.length} open
+    <section className="panel" aria-label="Tracker outbox">
+      <div className="section-heading">
+        <h2>Tracker outbox</h2>
+        <div className="inline">
+          <span className="pill">{pending.toLocaleString()} pending</span>
+          <span className={`pill ${failed ? "danger" : ""}`}>
+            {failed.toLocaleString()} failed
           </span>
         </div>
+      </div>
+      <p>
+        Pending includes items in delivery. Failed items have reached the
+        dead-letter queue.
+      </p>
+      <div className="table-scroll" tabIndex={0}>
+        <table>
+          <thead>
+            <tr>
+              <th>Tracker</th>
+              <th>Pending</th>
+              <th>Failed</th>
+              <th>Open conflicts</th>
+              <th>Last successful sync</th>
+            </tr>
+          </thead>
+          <tbody>
+            {trackers.map((t) => (
+              <tr key={t.pluginId}>
+                <th scope="row">
+                  <code>{t.pluginId}</code>
+                </th>
+                <td data-label="Pending">
+                  {t.pendingOutboxItems.toLocaleString()}
+                </td>
+                <td
+                  data-label="Failed"
+                  className={t.failedOutboxItems ? "danger" : ""}
+                >
+                  {t.failedOutboxItems.toLocaleString()}
+                </td>
+                <td data-label="Open conflicts">
+                  {t.openConflicts.toLocaleString()}
+                </td>
+                <td data-label="Last successful sync">
+                  <Timestamp value={t.lastSuccessfulSyncAt} />
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </section>
+  );
+}
 
-        {conflicts.length === 0 ? (
-          <p className="muted">No open sync conflicts.</p>
+export function SyncConflictsPanel({ trackers, conflicts }: SyncProps) {
+  return (
+    <>
+      <div className="heading">
+        <h1>Sync &amp; conflicts</h1>
+        <p>Outbox totals cover configured library trackers only.</p>
+      </div>
+      <TrackerQueues trackers={trackers} />
+      <section className="panel" aria-label="Open sync conflicts">
+        <div className="section-heading">
+          <h2>Open sync conflicts</h2>
+          <span className="muted">Up to {DIAGNOSTIC_WINDOW} records</span>
+        </div>
+        <p>Personal values stay in the profile owner’s inbox.</p>
+        {!conflicts ? (
+          <Unavailable subject="Open conflicts" />
+        ) : !conflicts.length ? (
+          <p className="empty">No open conflicts reported.</p>
         ) : (
-          <div className="table-scroll">
-            <table className="data-table">
+          <div className="table-scroll" tabIndex={0}>
+            <table>
               <thead>
                 <tr>
-                  <th>Conflict ID</th>
-                  <th>Profile</th>
-                  <th>Canonical Media</th>
-                  <th>Plugin</th>
+                  <th>Tracker</th>
                   <th>Field</th>
-                  <th>Local</th>
-                  <th>Remote</th>
                   <th>Detected</th>
                 </tr>
               </thead>
               <tbody>
                 {conflicts.map((conflict) => (
                   <tr key={conflict.conflictId}>
-                    <td className="mono">{conflict.conflictId}</td>
-                    <td className="mono">{conflict.profileId}</td>
-                    <td className="mono">
-                      {conflict.media?.canonicalId || "—"}
-                    </td>
-                    <td>
+                    <th scope="row">
                       <code>{conflict.pluginId}</code>
-                    </td>
-                    <td>
+                      <details>
+                        <summary>Identifiers</summary>
+                        <div>
+                          Conflict <code>{conflict.conflictId}</code>
+                        </div>
+                        <div>
+                          Profile <code>{conflict.profileId}</code>
+                        </div>
+                        <div>
+                          Media{" "}
+                          <code>
+                            {conflict.media?.canonicalId || "Not reported"}
+                          </code>
+                        </div>
+                      </details>
+                    </th>
+                    <td data-label="Field">
                       <code>{conflict.fieldName}</code>
                     </td>
-                    <td className="mono">{conflict.localValue}</td>
-                    <td className="mono">{conflict.remoteValue}</td>
-                    <td className="muted">
-                      {conflict.detectedAt
-                        ? new Date(conflict.detectedAt).toLocaleString()
-                        : "—"}
+                    <td data-label="Detected" className="timestamp">
+                      <Timestamp value={conflict.detectedAt} />
                     </td>
                   </tr>
                 ))}
@@ -130,6 +133,6 @@ export function SyncConflictsPanel({
           </div>
         )}
       </section>
-    </div>
+    </>
   );
 }

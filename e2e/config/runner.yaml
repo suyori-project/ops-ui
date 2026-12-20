@@ -1,0 +1,17 @@
+listen: "0.0.0.0:50051"
+plugins:
+  - kind: library_anilist
+    id: library_anilist
+    config:
+      graphql_url: http://provider:4000/library
+      oauth_authorize_url: http://provider:4000/authorize
+      oauth_token_url: http://provider:4000/token
+  - kind: metadata_anilist
+    id: metadata_anilist
+    config:
+      graphql_url: http://provider:4000/metadata
+  - kind: source_http
+    id: source_http
+    config:
+      allow_http: false
+      allow_private_hosts: false

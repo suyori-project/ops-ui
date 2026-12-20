@@ -92,9 +92,9 @@ export interface PluginStatusRecord {
 
 export interface SyncQueueSummary {
   pluginId: string;
-  pendingOutboxItems: number;
-  failedOutboxItems: number;
-  openConflicts: number;
+  pendingOutboxItems: number | bigint;
+  failedOutboxItems: number | bigint;
+  openConflicts: number | bigint;
   lastSuccessfulSyncAt?: string;
 }
 
@@ -109,8 +109,6 @@ export interface SyncConflict {
   media?: CanonicalRef;
   pluginId: string;
   fieldName: string;
-  localValue: string;
-  remoteValue: string;
   detectedAt?: string;
 }
 
@@ -146,6 +144,8 @@ export interface PagedPlaybackTraces {
   traces: FallbackTrace[];
   page: PageResponse;
 }
+
+export const DIAGNOSTIC_WINDOW = 50;
 
 export const READ_ONLY_OPS_METHODS = Object.freeze([
   "GetSystemOverview",
