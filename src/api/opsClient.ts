@@ -38,15 +38,25 @@ export interface OpsClientOptions {
   fetchImpl?: typeof fetch;
 }
 
-export function toCount(value: unknown): number {
-  if (typeof value === "number" && Number.isFinite(value)) {
+// ProtoJSON omits zero values and encodes uint64s as decimal strings.
+function trackerCount(value: unknown): number | bigint {
+  if (value == null) return 0;
+  if (typeof value === "string" && /^\d{1,20}$/.test(value)) {
+    const integer = BigInt(value);
+    if (integer <= 0xffffffffffffffffn) {
+      return integer <= Number.MAX_SAFE_INTEGER ? Number(integer) : integer;
+    }
+  }
+  if (typeof value === "number" && Number.isSafeInteger(value) && value >= 0) {
     return value;
   }
-  if (typeof value === "string" && value.trim().length > 0) {
-    const parsed = Number(value);
-    return Number.isFinite(parsed) ? parsed : 0;
-  }
-  return 0;
+  throw new Error("Invalid counter in diagnostics response");
+}
+
+function toCount(value: unknown): number {
+  const count = trackerCount(value);
+  if (typeof count === "bigint") throw new Error("Counter exceeds safe range");
+  return count;
 }
 
 export function formatHealthLabel(state?: HealthState): string {
@@ -144,6 +154,9 @@ export class SuyoriOpsClient {
     const url = `${this.baseUrl}/suyori.ops.v1.OpsService/${method}`;
     const response = await this.fetchImpl(url, {
       method: "POST",
+      credentials: "omit",
+      redirect: "error",
+      cache: "no-store",
       headers: {
         "Content-Type": "application/json",
         "Connect-Protocol-Version": "1",
@@ -161,7 +174,7 @@ export class SuyoriOpsClient {
         if (!response.ok) {
           throw new OpsRpcError(
             "unknown",
-            `HTTP ${response.status}: ${text.slice(0, 200)}`,
+            `HTTP ${response.status}`,
             response.status,
           );
         }
@@ -183,6 +196,18 @@ export class SuyoriOpsClient {
       );
     }
 
+    if (
+      !text.trim() ||
+      !parsed ||
+      typeof parsed !== "object" ||
+      Array.isArray(parsed)
+    ) {
+      throw new OpsRpcError(
+        "internal",
+        "Invalid diagnostics response",
+        response.status,
+      );
+    }
     return parsed as TRes;
   }
 
@@ -209,12 +234,12 @@ export class SuyoriOpsClient {
     };
   }
 
-  async listPluginStatuses(signal?: AbortSignal): Promise<PluginStatusRecord[]> {
-    const raw = await this.invokeReadOnly<{ plugins?: Record<string, unknown>[] }>(
-      "ListPluginStatuses",
-      {},
-      signal,
-    );
+  async listPluginStatuses(
+    signal?: AbortSignal,
+  ): Promise<PluginStatusRecord[]> {
+    const raw = await this.invokeReadOnly<{
+      plugins?: Record<string, unknown>[];
+    }>("ListPluginStatuses", {}, signal);
     return (raw.plugins ?? []).map((p) => {
       const manifestRaw = p.manifest as Record<string, unknown> | undefined;
       return {
@@ -270,8 +295,7 @@ export class SuyoriOpsClient {
       subsystem: String(b.subsystem ?? ""),
       implementation: String(b.implementation ?? ""),
       supportsHa: Boolean(b.supportsHa),
-      state:
-        (b.state as HealthState | undefined) ?? "HEALTH_STATE_UNSPECIFIED",
+      state: (b.state as HealthState | undefined) ?? "HEALTH_STATE_UNSPECIFIED",
       detail: String(b.detail ?? ""),
     }));
   }
@@ -282,9 +306,9 @@ export class SuyoriOpsClient {
     }>("ListSyncStatuses", {}, signal);
     return (raw.trackers ?? []).map((t) => ({
       pluginId: String(t.pluginId ?? ""),
-      pendingOutboxItems: toCount(t.pendingOutboxItems),
-      failedOutboxItems: toCount(t.failedOutboxItems),
-      openConflicts: toCount(t.openConflicts),
+      pendingOutboxItems: trackerCount(t.pendingOutboxItems),
+      failedOutboxItems: trackerCount(t.failedOutboxItems),
+      openConflicts: trackerCount(t.openConflicts),
       lastSuccessfulSyncAt:
         typeof t.lastSuccessfulSyncAt === "string"
           ? t.lastSuccessfulSyncAt
@@ -314,8 +338,6 @@ export class SuyoriOpsClient {
             : undefined,
           pluginId: String(c.pluginId ?? ""),
           fieldName: String(c.fieldName ?? ""),
-          localValue: String(c.localValue ?? ""),
-          remoteValue: String(c.remoteValue ?? ""),
           detectedAt:
             typeof c.detectedAt === "string" ? c.detectedAt : undefined,
         };

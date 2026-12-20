@@ -1,59 +1,36 @@
-import type { EffectiveConfigSnapshot } from "../api/opsClient.ts";
+import type { EffectiveConfigSnapshot } from "../api/types.ts";
+import { Timestamp, Unavailable } from "./Status.tsx";
 
-export interface EffectiveConfigViewerProps {
-  config: EffectiveConfigSnapshot | null;
-}
-
-/**
- * Read-only viewer for the active secret-redacted declarative YAML configuration.
- * Intentionally omits any form inputs or editing controls.
- */
-export function EffectiveConfigViewer({ config }: EffectiveConfigViewerProps) {
-  if (!config) {
-    return (
-      <section className="panel" aria-label="Effective configuration">
-        <h2>Effective Configuration (Redacted)</h2>
-        <p className="muted">
-          No active configuration snapshot loaded from{" "}
-          <code>OpsService.GetEffectiveConfig</code>.
-        </p>
-      </section>
-    );
-  }
-
+export function EffectiveConfigViewer({
+  config,
+}: {
+  config?: EffectiveConfigSnapshot;
+}) {
+  if (!config) return <Unavailable subject="Effective configuration" />;
   return (
-    <section className="panel" aria-label="Effective configuration">
-      <div className="section-heading">
-        <div>
-          <h2>Effective Declarative Configuration (Read-Only)</h2>
-          <p className="muted">
-            All secret file references are redacted server-side before leaving{" "}
-            <code>suyori-core</code>. Edit declarative YAML files or Kubernetes
-            manifests to apply changes.
-          </p>
-        </div>
-        <div className="badge-group">
-          <span className="pill pill-neutral">{config.schemaVersion}</span>
+    <>
+      <div className="heading">
+        <h1>Effective configuration</h1>
+        <p>
+          Redacted by Core · {config.schemaVersion} · Loaded{" "}
+          <Timestamp value={config.loadedAt} />
+        </p>
+      </div>
+      <section className="panel" aria-label="Effective configuration">
+        <div className="section-heading">
+          <h2>Active YAML</h2>
           {config.configSha256 && (
-            <span
-              className="pill pill-info mono"
-              title={config.configSha256}
-            >
-              SHA-256: {config.configSha256.slice(0, 16)}…
-            </span>
+            <code className="muted">SHA-256 {config.configSha256}</code>
           )}
         </div>
-      </div>
-
-      {config.loadedAt && (
-        <div className="muted">
-          Loaded at: {new Date(config.loadedAt).toLocaleString()}
-        </div>
-      )}
-
-      <pre className="yaml-viewer" aria-label="Redacted YAML configuration">
-        <code>{config.redactedYaml || "# Empty configuration"}</code>
-      </pre>
-    </section>
+        {config.redactedYaml ? (
+          <pre tabIndex={0} aria-label="Redacted YAML configuration">
+            <code>{config.redactedYaml}</code>
+          </pre>
+        ) : (
+          <p className="empty">No configuration reported.</p>
+        )}
+      </section>
+    </>
   );
 }
