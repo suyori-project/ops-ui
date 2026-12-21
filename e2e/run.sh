@@ -5,8 +5,8 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 engine=${1:-docker}
 case $engine in docker|podman) ;; *) exit 2 ;; esac
-core=ghcr.io/suyori-project/core@sha256:3b3874b6bc90764a5cd66e9f5e20ad6457b0fd3c0cd683e53d1e09a0c6ab03e6
-runner=ghcr.io/suyori-project/plugin-runner@sha256:e4347718635842b7a0552da6c280134720deec12a303247fcd9d946d20d6d0c9
+core=ghcr.io/suyori-project/core@sha256:ae64a8067f898e8342f189e5a0971dc9006b778b1eec2a1ab9bcc1a4f8197f90
+runner=ghcr.io/suyori-project/plugin-runner@sha256:5227c7a3f7ac9daa4941e4ec7429ec023430c81eb9a5a06828b331b673cf556b
 postgres=docker.io/library/postgres@sha256:84962f84a57fd2e6333de040999ad81cb6497e10bbf428579955fec06c5db325
 runtime=$(mktemp -d)
 stack="ops-$(openssl rand -hex 6)"
