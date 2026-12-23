@@ -108,6 +108,7 @@ export interface SyncConflict {
   profileId: string;
   media?: CanonicalRef;
   pluginId: string;
+  pluginDisplayName?: string;
   fieldName: string;
   detectedAt?: string;
 }

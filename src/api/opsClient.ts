@@ -337,6 +337,10 @@ export class SuyoriOpsClient {
               }
             : undefined,
           pluginId: String(c.pluginId ?? ""),
+          pluginDisplayName:
+            typeof c.pluginDisplayName === "string" && c.pluginDisplayName
+              ? c.pluginDisplayName
+              : undefined,
           fieldName: String(c.fieldName ?? ""),
           detectedAt:
             typeof c.detectedAt === "string" ? c.detectedAt : undefined,

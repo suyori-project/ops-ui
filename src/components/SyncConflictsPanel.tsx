@@ -103,7 +103,14 @@ export function SyncConflictsPanel({ trackers, conflicts }: SyncProps) {
                 {conflicts.map((conflict) => (
                   <tr key={conflict.conflictId}>
                     <th scope="row">
-                      <code>{conflict.pluginId}</code>
+                      {conflict.pluginDisplayName ? (
+                        <>
+                          <strong>{conflict.pluginDisplayName}</strong>
+                          <code className="sub">{conflict.pluginId}</code>
+                        </>
+                      ) : (
+                        <code>{conflict.pluginId}</code>
+                      )}
                       <details>
                         <summary>Identifiers</summary>
                         <div>

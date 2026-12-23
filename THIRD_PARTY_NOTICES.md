@@ -3,6 +3,7 @@
 `suyori-project/ops-ui` is licensed under `AGPL-3.0-or-later`.
 
 Key upstream dependencies:
+- `@suyori/sdk` (`MIT OR Apache-2.0`) — Pinned Suyori TypeScript SDK contract reference
 - `react`, `react-dom` (`MIT`) — User interface runtime
 - `vite`, `@vitejs/plugin-react` (`MIT`) — Frontend build tooling and development server
 - `typescript` (`Apache-2.0`) — Static type checking

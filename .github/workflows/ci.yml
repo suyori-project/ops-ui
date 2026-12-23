@@ -25,6 +25,9 @@ jobs:
       - name: Typecheck
         run: npm run typecheck
 
+      - name: Check provider agnosticism
+        run: npm run check:agnosticism
+
       - name: Run unit tests
         run: npm test
 

@@ -1,8 +1,49 @@
 .metrics,
 .overview-grid,
-.filters {
+.filters,
+.relay-stats {
   display: grid;
   gap: 16px;
+}
+.relay-stats {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  margin: 16px 0 0;
+}
+.relay-stats dt {
+  color: var(--dim);
+  font-size: 13px;
+}
+.relay-stats dd {
+  margin: 4px 0 0;
+  font-size: 20px;
+  font-weight: 650;
+}
+.relay-stats dd .sub {
+  font-size: 12px;
+}
+.relay-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 20px;
+  margin-top: 16px;
+  padding-top: 14px;
+  border-top: 1px solid var(--line);
+  color: var(--dim);
+  font-size: 13px;
+}
+.relay-instances {
+  display: grid;
+  gap: 10px;
+  margin-top: 14px;
+  padding-top: 14px;
+  border-top: 1px solid var(--line);
+}
+.relay-instance {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px 16px;
 }
 .metrics {
   grid-template-columns: repeat(4, minmax(0, 1fr));
@@ -239,9 +280,13 @@
 }
 @media (max-width: 780px) {
   .metrics,
-  .filters {
+  .filters,
+  .relay-stats {
     grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 10px;
+  }
+  .relay-stats dd {
+    font-size: 18px;
   }
   .metrics h2 {
     font-size: 13px;
