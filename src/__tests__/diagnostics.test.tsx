@@ -100,12 +100,15 @@ describe("tracker outbox", () => {
       conflicts: [
         {
           conflictId: "c",
+          pluginId: "library_sample",
+          pluginDisplayName: "Sample Tracker",
           fieldName: "notes",
           localValue: "personal",
           remoteValue: "private",
         },
       ],
     }).listAllSyncConflicts();
+    expect(conflicts[0]?.pluginDisplayName).toBe("Sample Tracker");
     expect(conflicts[0]).not.toHaveProperty("localValue");
     expect(conflicts[0]).not.toHaveProperty("remoteValue");
   });

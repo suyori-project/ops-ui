@@ -7,11 +7,13 @@
   "scripts": {
     "dev": "vite",
     "typecheck": "tsc --noEmit",
+    "check:agnosticism": "node scripts/check-provider-agnosticism.mjs",
     "test": "vitest run",
     "build": "vite build",
     "preview": "vite preview"
   },
   "dependencies": {
+    "@suyori/sdk": "git+https://github.com/suyori-project/sdk-ts.git#e075267be1d67b4f51b1d14b2af0f5f4f16e6698",
     "react": "^19.3.1",
     "react-dom": "^19.3.1"
   },

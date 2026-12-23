@@ -6,7 +6,7 @@ Standalone, strictly read-only operator diagnostics dashboard for [Suyori](https
 
 ## Reading diagnostics
 
-- **Overview** shows Core health, active playback sessions, Watch Together rooms, infrastructure backends and tracker outbox totals.
+- **Overview** shows Core health, active playback sessions, Watch Together rooms, infrastructure backends, media relay readiness and telemetry (when reported by Core), and tracker outbox totals.
 - **Plugin Health** shows manifests, circuit breakers, request and error counts, and each provider’s reported quota. A missing bucket or limit is distinct from zero remaining. After a reset time passes, the last reported amount stays visible until Core observes a new value.
 - **Sync & Conflicts** separates pending tracker deliveries from failed items in the dead-letter queue. Counts cover configured library trackers. Open conflicts identify the field and affected records while keeping personal values private.
 - **Playback Traces** filters the latest 50 traces locally. Combine a full or partial trace ID, delivery mode and any decision outcome. Expand a match to inspect every step, including rejected candidates.
@@ -19,6 +19,7 @@ Refresh reads Core’s current observations. If a request fails, its panel repor
 ```bash
 npm ci
 npm run typecheck
+npm run check:agnosticism
 npm test
 npm run build
 ```

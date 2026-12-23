@@ -2,6 +2,7 @@ import type { SectionTab } from "../App.tsx";
 import type { OpsSnapshotResult } from "../api/opsSnapshot.ts";
 import { summarizeQueues } from "../diagnostics.ts";
 import { InfrastructureTable } from "./InfrastructureTable.tsx";
+import { MediaRelayPanel } from "./MediaRelayPanel.tsx";
 import { QuotaSummary } from "./Quota.tsx";
 import { Health, Icon, Timestamp, Unavailable } from "./Status.tsx";
 
@@ -11,7 +12,7 @@ interface OverviewProps {
 }
 
 export function OverviewCards({ snapshot, select }: OverviewProps) {
-  const { overview, backends, plugins, trackers } = snapshot;
+  const { overview, backends, plugins, trackers, traces } = snapshot;
   const totals = trackers?.length ? summarizeQueues(trackers) : null;
   const unavailable = trackers
     ? "No trackers configured"
@@ -92,6 +93,13 @@ export function OverviewCards({ snapshot, select }: OverviewProps) {
         </section>
         <InfrastructureTable backends={backends} />
       </div>
+
+      <MediaRelayPanel
+        overview={overview}
+        backends={backends}
+        traces={traces}
+        select={select}
+      />
 
       <div className="panel spread">
         <span>
